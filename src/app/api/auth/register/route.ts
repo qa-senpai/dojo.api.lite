@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { findUserByEmail, nextId, users } from '@/lib/mock-db';
+import { createUser, findUserByEmail } from '@/lib/db';
 import { hashPassword } from '@/lib/password';
 import { registerSchema } from '@/lib/validations/auth';
 
@@ -26,17 +26,7 @@ export async function POST(req: Request) {
 
   const hashedPassword = await hashPassword(password);
 
-  const user = {
-    id: nextId('user'),
-    email,
-    name,
-    hashedPassword,
-    role: 'USER' as const,
-    isActive: true,
-    createdAt: new Date(),
-    updatedAt: new Date(),
-  };
-  users.push(user);
+  const user = createUser({ email, name, hashedPassword });
 
   return NextResponse.json(
     {

@@ -6,7 +6,7 @@ import {
   findCourseById,
   findCourseBySlug,
   updateCourse,
-} from '@/lib/mock-db';
+} from '@/lib/db';
 import { slugify } from '@/lib/utils';
 
 export async function GET(

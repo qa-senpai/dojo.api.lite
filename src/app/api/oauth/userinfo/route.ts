@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { requireAuth } from '@/lib/auth';
 import { errorResponse } from '@/lib/errors';
-import { findUserById } from '@/lib/mock-db';
+import { findUserById } from '@/lib/db';
 
 export async function GET(req: Request) {
   try {

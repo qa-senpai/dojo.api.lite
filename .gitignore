@@ -5,3 +5,6 @@ node_modules/
 /tmp/
 .DS_Store
 *.swp
+
+# SQLite database file (and WAL sidecars)
+data/

@@ -7,7 +7,7 @@ import {
   findUserByEmail,
   findUserById,
   nextId,
-} from '@/lib/mock-db';
+} from '@/lib/db';
 import { verifyPassword } from '@/lib/password';
 import { signAccessToken, generateRefreshToken } from '@/lib/jwt';
 import { tokenRequestSchema } from '@/lib/validations/auth';

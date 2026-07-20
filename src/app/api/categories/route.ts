@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { requireAdmin } from '@/lib/auth';
 import { errorResponse } from '@/lib/errors';
-import { createCategory, findCategoryBySlug, listCategories } from '@/lib/mock-db';
+import { createCategory, findCategoryBySlug, listCategories } from '@/lib/db';
 import { slugify } from '@/lib/utils';
 
 export async function GET() {
