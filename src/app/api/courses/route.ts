@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getAuthUser, requireAdmin } from '@/lib/auth';
 import { errorResponse } from '@/lib/errors';
-import { createCourse, findCourseBySlug, listCourses } from '@/lib/mock-db';
+import { createCourse, findCourseBySlug, listCourses } from '@/lib/db';
 import { slugify } from '@/lib/utils';
 
 export async function GET(req: Request) {

@@ -5,7 +5,10 @@ node_modules/
 /tmp/
 .DS_Store
 *.swp
+
 /test-results/
 /playwright-report/
 /blob-report/
 
+# SQLite database file (and WAL sidecars)
+data/
