@@ -5,3 +5,7 @@ node_modules/
 /tmp/
 .DS_Store
 *.swp
+/test-results/
+/playwright-report/
+/blob-report/
+
