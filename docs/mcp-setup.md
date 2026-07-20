@@ -197,3 +197,102 @@ claude mcp remove atlassian
 ```
 
 Для іншого скоупу — той самий прапорець, що й при додаванні (`-s user`, `-s project`).
+
+---
+
+# DBHub — MCP-доступ до бази проєкту
+
+Другий підключений сервер — [DBHub](https://github.com/bytebase/dbhub). Він відкриває
+SQLite-файл проєкту (`data/dojo.db`) так, щоб Claude міг виконувати SQL напряму,
+не через API. Зручно, коли треба глянути реальний стан даних після прогону тестів
+або звірити, що саме записав ендпоінт.
+
+## Конфігурація
+
+Два файли, обидва в git:
+
+**`.mcp.json`** — як запускати сервер:
+
+```json
+{
+  "mcpServers": {
+    "dbhub": {
+      "type": "stdio",
+      "command": "sh",
+      "args": [
+        "-c",
+        "DOJO_DSN=\"sqlite://$PWD/data/dojo.db\" exec npx -y @bytebase/dbhub --config ./dbhub.toml --transport stdio"
+      ]
+    }
+  }
+}
+```
+
+**`dbhub.toml`** — до чого підключатись і що дозволено:
+
+```toml
+[[sources]]
+id = "dojo"
+dsn = "${DOJO_DSN}"
+
+[[tools]]
+name = "execute_sql"
+source = "dojo"
+readonly = true
+```
+
+### Чому обгортка через `sh -c`
+
+DBHub приймає для SQLite **тільки абсолютний шлях**: `sqlite:///Users/…/data/dojo.db`.
+Відносні варіанти (`sqlite://./data/dojo.db`, `sqlite://data/dojo.db`) падають з
+`unable to open database file`. Абсолютний шлях у git не покладеш — у кожного студента
+він свій, тому `sh -c` підставляє `$PWD` у момент запуску, а `dbhub.toml` читає його
+з `${DOJO_DSN}`. Конфіг лишається портативним.
+
+### Read-only
+
+`--readonly` як прапорець **більше не підтримується** — DBHub відповість помилкою
+з підказкою. Режим задається в `dbhub.toml` через `readonly = true` у секції
+`[[tools]]`. Спроба зміни даних отримує:
+
+```
+Read-only mode is enabled. Only the following SQL operations are allowed:
+select, with, explain, pragma
+```
+
+Щоб дозволити запис — поміняйте на `readonly = false`. DBHub стежить за `dbhub.toml`
+і перепідхоплює зміни на льоту, перезапускати Claude Code не треба.
+
+## Підключення з нуля
+
+```bash
+claude mcp add -s project dbhub -- sh -c 'DOJO_DSN="sqlite://$PWD/data/dojo.db" exec npx -y @bytebase/dbhub --config ./dbhub.toml --transport stdio'
+```
+
+Далі — як і з Atlassian: **перезапустити Claude Code**, бо MCP-сервери підвантажуються
+на старті сесії. Автентифікація не потрібна, сервер локальний.
+
+Перевірка:
+
+```bash
+claude mcp list
+```
+
+## Доступні інструменти
+
+| Інструмент | Що робить |
+| --- | --- |
+| `execute_sql` | Виконує SQL за конфігом `[[tools]]` (у нас — тільки читання) |
+| `search_objects` | Пошук по схемі: таблиці, колонки, індекси |
+
+## Типові помилки
+
+**`unable to open database file`**
+Відносний шлях у DSN або файла ще немає. `data/dojo.db` створюється при першому
+старті `npm run dev` — підніміть сервер хоча б раз.
+
+**Сервер не з'являється у `/mcp`**
+Claude Code не перезапустили після `claude mcp add`.
+
+**Дані не збігаються з тим, що віддає API**
+`data/` у `.gitignore` — база локальна. Після `rm -rf data/` сид застосується заново.

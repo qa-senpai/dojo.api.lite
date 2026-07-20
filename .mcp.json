@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "dbhub": {
+      "type": "stdio",
+      "command": "sh",
+      "args": [
+        "-c",
+        "DOJO_DSN=\"sqlite://$PWD/data/dojo.db\" exec npx -y @bytebase/dbhub --config ./dbhub.toml --transport stdio"
+      ],
+      "env": {}
+    }
+  }
+}

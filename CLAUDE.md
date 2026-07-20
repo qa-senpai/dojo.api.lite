@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-A teaching cut of a larger `dojo.api` project: a REST API demonstrating OAuth2 + JWT auth, kept deliberately at ~1/4 of the full endpoint surface. Prisma/MariaDB were stripped out; **all data lives in module-level arrays in [src/lib/mock-db.ts](src/lib/mock-db.ts) and resets on every server restart.** Auth is not mocked — real bcrypt verification, real JWT signing, real refresh-token rotation.
+A teaching cut of a larger `dojo.api` project: a REST API demonstrating OAuth2 + JWT auth, kept deliberately at ~1/4 of the full endpoint surface. Prisma was stripped out, but the data is real: **it lives in a SQLite file (`data/dojo.db`) via `better-sqlite3` and survives server restarts.** Auth is not mocked either — real bcrypt verification, real JWT signing, real refresh-token rotation.
 
 Docs and READMEs are written in Ukrainian; code and code comments are in English.
 
@@ -25,6 +25,8 @@ Interactive API docs run at `http://localhost:3000/api/docs` (Scalar UI).
 
 `JWT_SECRET` is required — [src/lib/jwt.ts](src/lib/jwt.ts) throws at call time if it is unset. `.env` is gitignored but present locally with a working dev value; `.env.example` documents it.
 
+`DATABASE_PATH` is optional and defaults to `data/dojo.db`, resolved against the project root. The whole `data/` directory is gitignored, WAL sidecars included. **To get a pristine seeded store, `rm -rf data/` and restart** — schema and seed are re-applied on the next connection.
+
 ## Architecture
 
 ### Two auth layers, and they do different jobs
@@ -38,7 +40,16 @@ Never rely on the proxy alone for authorization. Conversely, **any new route mus
 
 ### Data access
 
-Route handlers must go through helper functions exported from `mock-db.ts` rather than touching the exported arrays directly. The helpers deliberately mirror Prisma call shapes — `toListItem` ≈ `findMany({ include: { categories, _count } })`, `toDetail` ≈ `findUnique({ include: ... })`, `toScalar` ≈ a bare `create()`/`update()` with no `include`. Preserving that distinction is what keeps the demo faithful to the full version.
+Two files, and the split matters:
+
+1. **[src/lib/sqlite.ts](src/lib/sqlite.ts)** — connection, schema DDL and seed. Opens the file, sets WAL, runs `CREATE TABLE IF NOT EXISTS`, then seeds **only when the `users` table is empty**. The connection is cached on `globalThis` because Next dev re-evaluates modules on hot reload and would otherwise leak a new handle per reload.
+2. **[src/lib/db.ts](src/lib/db.ts)** — the data access layer. Route handlers import from here and never touch `db` directly.
+
+The helpers deliberately mirror Prisma call shapes — `toListItem` ≈ `findMany({ include: { categories, _count } })`, `toDetail` ≈ `findUnique({ include: ... })`, `toScalar` ≈ a bare `create()`/`update()` with no `include`. Preserving that distinction is what keeps the demo faithful to the full version.
+
+Conventions inside `db.ts`: columns are `snake_case` and mapped to `camelCase` at the boundary; booleans are stored as `INTEGER` 0/1; dates as ISO `TEXT` and returned as `Date`. Relations live in real join tables (`course_categories`, `chapters`, `post_tags`), not id arrays. `nextId()` reads from the `id_counter` table, since a module-level counter would reset on restart while the data would not.
+
+`updateCourse()` writes through the `COURSE_COLUMNS` allowlist. Anything not in that map is silently dropped, so **adding a course field means adding it there too** or PATCH will accept the field and quietly ignore it.
 
 ### OpenAPI spec is hand-maintained
 
@@ -67,7 +78,9 @@ Validation schemas belong in [src/lib/validations/](src/lib/validations/). Note 
 
 Tests are Playwright E2E specs in [tests/tests/](tests/tests/), configured by [playwright.config.ts](playwright.config.ts). They hit a real server (`webServer` runs `npm run dev` and reuses it if already up), so requests go through **both** auth layers — [src/proxy.ts](src/proxy.ts) and the route handler — unlike unit-testing a handler in isolation. Shared login helpers (`tokenRequest`, `loginPassword`, `loginClientCredentials`, `signExpiredAccessToken`) live in [tests/app/helpers/oauth.ts](tests/app/helpers/oauth.ts); reuse them instead of re-deriving tokens per spec.
 
-Because specs share the one running dev server, they also share `mock-db.ts` state across the whole run — `fullyParallel: false` and `workers: 1` in the Playwright config exist to keep that state contention from producing flaky order-dependent failures. Write new tests to not depend on a pristine store (don't assume a given course/category count), or create records with unique identifiers before asserting on them.
+Because specs share the one running dev server, they also share database state across the whole run — `fullyParallel: false` and `workers: 1` in the Playwright config exist to keep that state contention from producing flaky order-dependent failures.
+
+**Since the store moved to SQLite, that sharing now outlives the run.** Records a spec creates stay in `data/dojo.db` and are still there on the next `npm run test:e2e`. So the existing rule is now load-bearing rather than merely advisable: never assume a pristine store, never assert on absolute course/category/post counts, and create records with unique identifiers before asserting on them. To reset, `rm -rf data/`. If a spec genuinely needs isolation, point `webServer.env.DATABASE_PATH` at a throwaway file instead of sharing the dev database.
 
 Note: [docs/backlog/epics/_conventions.md](docs/backlog/epics/_conventions.md) still describes an earlier, unimplemented plan to unit-test by importing route handlers directly (Jest, `tests/**/*.test.ts`, dynamic params passed as `Promise.resolve({...})`). That never landed — Playwright E2E is the harness actually in place. Treat the Playwright approach above as current truth; the conventions doc's testing section is aspirational history, not a working alternative.
 

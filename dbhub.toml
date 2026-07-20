@@ -1,0 +1,11 @@
+# DBHub MCP server — exposes data/dojo.db to Claude Code.
+# Launched from .mcp.json; DSN is injected at startup (absolute path required).
+
+[[sources]]
+id = "dojo"
+dsn = "${DOJO_DSN}"
+
+[[tools]]
+name = "execute_sql"
+source = "dojo"
+readonly = true
