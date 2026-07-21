@@ -6,9 +6,7 @@
     "dev": "next dev --turbopack",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint",
-    "test": "jest",
-    "test:e2e": "playwright test"
+    "lint": "eslint"
   },
   "dependencies": {
     "@scalar/nextjs-api-reference": "^0.10.9",
